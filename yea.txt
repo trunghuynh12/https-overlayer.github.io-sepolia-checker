@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sepolia Activity Checker</title>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.1/dist/ethers.umd.min.js"></script>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#0f172a;
+    color:#fff;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:30px;
+}
+
+.container{
+    width:100%;
+    max-width:900px;
+}
+
+.card{
+    background:#1e293b;
+    border-radius:15px;
+    padding:20px;
+    margin-bottom:20px;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+}
+
+input{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:8px;
+    margin-top:10px;
+    margin-bottom:10px;
+}
+
+button{
+    background:#4f46e5;
+    color:white;
+    border:none;
+    padding:12px 18px;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+button:hover{
+    opacity:.9;
+}
+
+.result{
+    margin-top:15px;
+    line-height:1.8;
+    word-break:break-word;
+}
+
+.success{
+    color:#22c55e;
+}
+
+.error{
+    color:#ef4444;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>🔍 Ethereum Sepolia Activity Checker</h1>
+
+<div class="card">
+    <h2>Kết nối ví</h2>
+
+    <button onclick="connectWallet()">
+        Kết nối MetaMask
+    </button>
+
+    <div id="walletInfo" class="result"></div>
+</div>
+
+<div class="card">
+    <h2>Kiểm tra số dư ví</h2>
+
+    <input
+      id="walletAddress"
+      placeholder="Nhập địa chỉ ví Sepolia..."
+    >
+
+    <button onclick="checkBalance()">
+        Kiểm tra
+    </button>
+
+    <div id="balanceResult" class="result"></div>
+</div>
+
+<div class="card">
+    <h2>Kiểm tra Transaction</h2>
+
+    <input
+      id="txHash"
+      placeholder="Nhập Tx Hash..."
+    >
+
+    <button onclick="checkTx()">
+        Kiểm tra giao dịch
+    </button>
+
+    <div id="txResult" class="result"></div>
+</div>
+
+</div>
+
+<script>
+
+const provider =
+new ethers.JsonRpcProvider(
+"https://ethereum-sepolia-rpc.publicnode.com"
+);
+
+async function connectWallet(){
+
+    if(!window.ethereum){
+        alert("Vui lòng cài MetaMask");
+        return;
+    }
+
+    await window.ethereum.request({
+        method:"eth_requestAccounts"
+    });
+
+    const browserProvider =
+    new ethers.BrowserProvider(window.ethereum);
+
+    const signer =
+    await browserProvider.getSigner();
+
+    const address =
+    await signer.getAddress();
+
+    const balance =
+    await browserProvider.getBalance(address);
+
+    document.getElementById("walletInfo").innerHTML=
+    `
+    <b>Địa chỉ:</b><br>
+    ${address}<br><br>
+
+    <b>Số dư:</b>
+    ${ethers.formatEther(balance)} ETH
+    `;
+}
+
+async function checkBalance(){
+
+    const address =
+    document.getElementById("walletAddress").value;
+
+    if(!address){
+        return;
+    }
+
+    try{
+
+        const balance =
+        await provider.getBalance(address);
+
+        document.getElementById("balanceResult").innerHTML=
+        `
+        <span class="success">
+        Số dư:
+        ${ethers.formatEther(balance)}
+        Sepolia ETH
+        </span>
+        `;
+
+    }catch(err){
+
+        document.getElementById("balanceResult").innerHTML=
+        `
+        <span class="error">
+        Địa chỉ không hợp lệ
+        </span>
+        `;
+    }
+}
+
+async function checkTx(){
+
+    const hash =
+    document.getElementById("txHash").value;
+
+    if(!hash){
+        return;
+    }
+
+    try{
+
+        const tx =
+        await provider.getTransaction(hash);
+
+        if(!tx){
+
+            document.getElementById("txResult").innerHTML=
+            '<span class="error">Không tìm thấy giao dịch</span>';
+
+            return;
+        }
+
+        const receipt =
+        await provider.getTransactionReceipt(hash);
+
+        document.getElementById("txResult").innerHTML=
+        `
+        <b>From:</b><br>
+        ${tx.from}<br><br>
+
+        <b>To:</b><br>
+        ${tx.to}<br><br>
+
+        <b>Value:</b>
+        ${ethers.formatEther(tx.value)} ETH<br>
+
+        <b>Block:</b>
+        ${tx.blockNumber}<br>
+
+        <b>Gas Used:</b>
+        ${receipt.gasUsed.toString()}<br>
+
+        <b>Status:</b>
+        ${
+            receipt.status===1
+            ? '<span class="success">Success ✅</span>'
+            : '<span class="error">Failed ❌</span>'
+        }
+        `;
+
+    }catch(err){
+
+        document.getElementById("txResult").innerHTML=
+        `
+        <span class="error">
+        Tx Hash không hợp lệ
+        </span>
+        `;
+    }
+}
+
+</script>
+
+</body>
+</html>
